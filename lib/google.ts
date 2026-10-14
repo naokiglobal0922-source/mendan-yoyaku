@@ -479,9 +479,9 @@ function computeDaySlots(
     .filter(h => /^\d{1,2}:\d{2}$/.test(h))
     .sort((a, b) => timeToMinutes(a) - timeToMinutes(b))
 
-  // バッファ: 同校舎の予約は前後60分、別校舎の予約は移動時間を見込んで前後75分
-  const SAME_SCHOOL_BUFFER = 60
-  const OTHER_SCHOOL_BUFFER = 75
+  // バッファ: 同校舎の予約は前後90分、別校舎の予約は移動時間を見込んで前後105分
+  const SAME_SCHOOL_BUFFER = 90
+  const OTHER_SCHOOL_BUFFER = 105
 
   // 予約済み一覧（バッファ計算用）
   const occupied: { mins: number; buffer: number }[] = []
