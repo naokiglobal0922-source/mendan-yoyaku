@@ -8,7 +8,7 @@ export type SchoolId = typeof SCHOOLS[number]['id']
 
 export const TEACHERS = [
   { id: 'haraguchi', name: '原口直樹',  title: '塾長', schools: ['tsuruse'] as SchoolId[],           weekStartDay: 1 },
-  { id: 'okamiya',   name: '岡宮唯央奈', title: undefined, schools: ['tsuruse', 'fujimino'] as SchoolId[], weekStartDay: 2 },
+  { id: 'okamiya',   name: '岡宮唯央奈', title: '推薦入試主任', schools: ['tsuruse', 'fujimino'] as SchoolId[], weekStartDay: 2 },
   { id: 'futagami',  name: '二神大輝',  title: '塾長', schools: ['fujimino', 'kawagoe'] as SchoolId[], weekStartDay: 1 },
 ] as const
 
