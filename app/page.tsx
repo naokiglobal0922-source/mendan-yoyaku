@@ -933,7 +933,7 @@ function BookingPage({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1.5">メールアドレス <span className="font-normal text-gray-400">（任意・予約完了やキャンセル完了をお知らせします）</span></label>
+                <label className="block text-xs font-semibold text-gray-500 mb-1.5">メールアドレス <span className="font-normal text-gray-400">（任意・完了通知が届きます。）</span></label>
                 <input type="email" value={email} onChange={e => setEmail(e.target.value)}
                   autoComplete="email"
                   placeholder={formMode === 'edit' ? '空欄なら予約時のアドレスに送ります' : '例：taro@example.com'}
