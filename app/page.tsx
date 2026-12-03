@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   SCHOOLS, TEACHERS, getTeachersBySchool, type SchoolId,
-  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, KOUTOUBU_EXAM_TYPES,
+  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, KOUTOUBU_EXAM_TYPES, TOPICS,
 } from '@/lib/teachers'
 
 type Audience = 'eimei' | 'koutoubu' | 'shinki'
@@ -15,19 +15,6 @@ const MEETING_TYPES: Record<string, string[]> = {
 }
 // スプレッドシートの既存表記との後方互換を含む判定用正規表現
 const APP_BOOKING_RE = /（(２者面談（保護者のみ）|２者面談（生徒のみ）|[２2]者面談|[３3]者面談（生徒本人も参加）|三者面談（生徒本人も参加）|電話面談)）/
-
-const TOPICS = [
-  '成績・学力のこと',
-  '志望校・大学の選び方',
-  '受験勉強の進め方',
-  'モチベーション・やる気がないように見える',
-  '学習習慣が身についていない',
-  '部活と勉強の両立',
-  '学校生活・友人関係',
-  '模試の結果・偏差値について',
-  '塾の授業・カリキュラムについて',
-  '各講習について',
-]
 
 function getWeekDates(baseDate: Date, startDay: number = 1): Date[] {
   const week: Date[] = []
@@ -943,7 +930,7 @@ function BookingPage({
 
               {audience === 'eimei' && (
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">本人との関係</label>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">生徒本人との関係</label>
                   <input type="text" value={relation} onChange={e => setRelation(e.target.value)}
                     placeholder="例：保護者（母）、本人"
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" />

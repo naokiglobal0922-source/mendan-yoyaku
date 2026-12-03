@@ -1,4 +1,7 @@
 import nodemailer from 'nodemailer'
+import { TOPICS } from './teachers'
+
+const APP_URL = 'https://mendan-yoyaku-kappa.vercel.app'
 
 type BookingMail = {
   kind: 'booked' | 'changed' | 'cancelled'
@@ -9,6 +12,8 @@ type BookingMail = {
   date: string
   slot: string
   oldSlot?: string
+  type?: string
+  note?: string
 }
 
 // 宛先は1件だけ（カンマ区切りなどで複数に送れないようにする）
@@ -18,6 +23,12 @@ export function isValidEmail(value: unknown): value is string {
 
 // 誰でも送信できるフォームなので、本文に載せる入力値は1行・短めに制限する
 const oneLine = (value: string) => String(value).replace(/\s+/g, ' ').trim().slice(0, 40)
+
+// 自由記述は載せず、選択肢にある項目だけを取り出す
+function extractTopics(note: string): string[] {
+  const m = String(note).match(/【(?:話したいこと|相談したいこと)】(.+)/)
+  return m ? m[1].split('、').filter(t => TOPICS.includes(t)) : []
+}
 
 const CONTENT = {
   booked: { subject: '【EIMEI予備校】面談のご予約が完了しました', lead: '面談のご予約が完了しました。' },
@@ -32,6 +43,7 @@ export async function sendBookingMail(mail: BookingMail): Promise<void> {
   if (!user || !pass || !isValidEmail(mail.to)) return
 
   const { subject, lead } = CONTENT[mail.kind]
+  const topics = extractTopics(mail.note ?? '')
   const text = [
     `${oneLine(mail.studentName)} 様`,
     '',
@@ -40,7 +52,10 @@ export async function sendBookingMail(mail: BookingMail): Promise<void> {
     ...(mail.oldSlot ? [`変更前: ${mail.date} ${mail.oldSlot}`, `変更後: ${mail.date} ${mail.slot}`] : [`日時: ${mail.date} ${mail.slot}`]),
     `先生: ${mail.teacher}`,
     ...(mail.school ? [`校舎: ${mail.school}`] : []),
+    ...(mail.type ? [`面談内容: ${oneLine(mail.type)}`] : []),
+    ...(topics.length ? ['話したいこと:', ...topics.map(t => `・${t}`)] : []),
     '',
+    ...(mail.kind === 'cancelled' ? [] : ['▼変更・キャンセルはこちらから', APP_URL, '']),
     '※このメールは送信専用のため、ご返信いただけません。',
     '何かございましたら、公式LINEからご連絡ください。',
     '',

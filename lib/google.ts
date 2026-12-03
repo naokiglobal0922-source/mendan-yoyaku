@@ -753,23 +753,19 @@ async function updateCellColorAndNote(
 const LOCK_DESCRIPTION = '面談予約アプリ: 予約済みセル'
 
 // 予約済みセルを保護し、アプリ（サービスアカウント）とシートのオーナー以外は編集できなくする
+// オーナーは編集禁止の対象にできないため、警告の保護も重ねて誤操作を防ぐ
 // 保護に失敗しても予約処理そのものは失敗させない
 async function lockCell(spreadsheetId: string, sheetId: number, rowIndex: number, colIndex: number): Promise<void> {
   try {
     const sheets = await getSheetsClient()
+    const range = { sheetId, startRowIndex: rowIndex, endRowIndex: rowIndex + 1, startColumnIndex: colIndex, endColumnIndex: colIndex + 1 }
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId,
       requestBody: {
-        requests: [{
-          addProtectedRange: {
-            protectedRange: {
-              range: { sheetId, startRowIndex: rowIndex, endRowIndex: rowIndex + 1, startColumnIndex: colIndex, endColumnIndex: colIndex + 1 },
-              description: LOCK_DESCRIPTION,
-              warningOnly: false,
-              editors: { users: [getServiceAccount().client_email] },
-            }
-          }
-        }]
+        requests: [
+          { addProtectedRange: { protectedRange: { range, description: LOCK_DESCRIPTION, warningOnly: false, editors: { users: [getServiceAccount().client_email] } } } },
+          { addProtectedRange: { protectedRange: { range, description: LOCK_DESCRIPTION, warningOnly: true } } },
+        ]
       }
     })
   } catch (e) {
@@ -851,8 +847,8 @@ export async function writeBooking(
 }
 
 
-// 予約時に登録されたメールアドレスを返す（未登録なら空文字）
-export async function cancelBooking(spreadsheetId: string, dateStr: string, slot: string): Promise<string> {
+// 予約時に登録されたメールアドレスと面談の種類を返す（なければ空文字）
+export async function cancelBooking(spreadsheetId: string, dateStr: string, slot: string): Promise<{ email: string; type: string }> {
   const sheets = await getSheetsClient()
   const [colMap, rowIndex] = await Promise.all([
     getColumnMap(spreadsheetId),
@@ -870,6 +866,7 @@ export async function cancelBooking(spreadsheetId: string, dateStr: string, slot
   ])
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cellNote: string = (cellRes.data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0] as any)?.note ?? ''
+  const type = APP_BOOKING_RE.exec(cellRes.data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0]?.formattedValue ?? '')?.[1] ?? ''
   let restoreBg: RgbColor | null = null
   let email = ''
   try {
@@ -892,7 +889,7 @@ export async function cancelBooking(spreadsheetId: string, dateStr: string, slot
   // 元の背景色に戻し、メモを削除（元色がない場合は背景は変更しない）
   await updateCellColorAndNote(spreadsheetId, sheetId, rowIndex, colIndex, restoreBg, '')
   await unlockCell(spreadsheetId, sheetId, rowIndex, colIndex)
-  return email
+  return { email, type }
 }
 
 export async function isSlotBooked(spreadsheetId: string, dateStr: string, slot: string): Promise<string | null> {
