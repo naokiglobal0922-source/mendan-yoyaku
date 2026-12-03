@@ -255,6 +255,7 @@ function BookingPage({
   const meetingTypes = MEETING_TYPES[teacherId] ?? MEETING_TYPES.default
   const [meetingType, setMeetingType] = useState(meetingTypes[0])
   const [phoneNumber, setPhoneNumber] = useState('')
+  const [email, setEmail] = useState('')
   const [selectedTopics, setSelectedTopics] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [chatNote, setChatNote] = useState('')
@@ -368,6 +369,7 @@ function BookingPage({
     setRelation('')
     setMeetingType(meetingTypes[0])
     setPhoneNumber('')
+    setEmail('')
     setSelectedTopics([])
     setNote('')
     setChatNote('')
@@ -471,6 +473,7 @@ function BookingPage({
           studentName,
           type: meetingType,
           note: buildNoteText(),
+          email: email.trim(),
         }),
       })
       const data = await res.json()
@@ -502,6 +505,7 @@ function BookingPage({
           studentName,
           type: meetingType,
           note: buildNoteText(),
+          email: email.trim(),
         }),
       })
       const data = await res.json()
@@ -623,10 +627,16 @@ function BookingPage({
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const isFormInvalid = !studentName
-    || (meetingType === '電話面談' && !phoneNumber)
-    || (audience === 'koutoubu' && (!grade || !attendingSchool || !examType))
-    || (audience === 'shinki' && !contact)
+  const missingFields = [
+    !studentName ? '生徒名（フルネーム）' : '',
+    meetingType === '電話面談' && !phoneNumber ? '電話番号' : '',
+    audience === 'koutoubu' && !grade ? '学年' : '',
+    audience === 'koutoubu' && !attendingSchool ? '通っている校舎' : '',
+    audience === 'koutoubu' && !examType ? '試験方式' : '',
+    audience === 'shinki' && !contact ? '連絡先' : '',
+  ].filter(Boolean)
+  const isFormInvalid = missingFields.length > 0
+  const isEmailInvalid = email.trim() !== '' && !/^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]+$/.test(email.trim())
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -922,6 +932,15 @@ function BookingPage({
                   className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" />
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1.5">メールアドレス <span className="font-normal text-gray-400">（任意・予約完了やキャンセル完了をお知らせします）</span></label>
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  autoComplete="email"
+                  placeholder={formMode === 'edit' ? '空欄なら予約時のアドレスに送ります' : '例：taro@example.com'}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" />
+                {isEmailInvalid && <p className="text-red-500 text-xs mt-1.5">メールアドレスの形式が正しくありません</p>}
+              </div>
+
               {audience === 'eimei' && (
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 mb-1.5">本人との関係</label>
@@ -1066,16 +1085,22 @@ function BookingPage({
                 </div>
               )}
 
+              {isFormInvalid && !submitting && (
+                <p className="text-xs text-red-500 text-center -mt-2">
+                  未入力の項目があります：{missingFields.join('、')}
+                </p>
+              )}
+
               {formMode === 'new' ? (
                 <button onClick={handleSubmitNew}
-                  disabled={isFormInvalid || submitting}
+                  disabled={isFormInvalid || isEmailInvalid || submitting}
                   className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl disabled:opacity-40 active:scale-[0.99] transition-all">
                   {submitting ? '送信中...' : '予約を確定する'}
                 </button>
               ) : (
                 <div className="space-y-2">
                   <button onClick={handleSubmitEdit}
-                    disabled={isFormInvalid || submitting}
+                    disabled={isFormInvalid || isEmailInvalid || submitting}
                     className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl disabled:opacity-40 active:scale-[0.99] transition-all">
                     {submitting ? '送信中...' : '変更を保存する'}
                   </button>
