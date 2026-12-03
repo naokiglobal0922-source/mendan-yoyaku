@@ -44,11 +44,14 @@ export function getSpreadsheetId(teacherId: string): string {
   return id
 }
 
-function getAuth() {
+function getServiceAccount() {
   const encoded = process.env.GOOGLE_SERVICE_ACCOUNT_KEY!
-  const json = JSON.parse(Buffer.from(encoded, 'base64').toString('utf-8'))
+  return JSON.parse(Buffer.from(encoded, 'base64').toString('utf-8'))
+}
+
+function getAuth() {
   return new google.auth.GoogleAuth({
-    credentials: json,
+    credentials: getServiceAccount(),
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   })
 }
@@ -746,6 +749,54 @@ async function updateCellColorAndNote(
   })
 }
 
+// アプリがかけた保護の目印（手動でかけた保護は外さない）
+const LOCK_DESCRIPTION = '面談予約アプリ: 予約済みセル'
+
+// 予約済みセルを保護し、アプリ（サービスアカウント）とシートのオーナー以外は編集できなくする
+// 保護に失敗しても予約処理そのものは失敗させない
+async function lockCell(spreadsheetId: string, sheetId: number, rowIndex: number, colIndex: number): Promise<void> {
+  try {
+    const sheets = await getSheetsClient()
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: [{
+          addProtectedRange: {
+            protectedRange: {
+              range: { sheetId, startRowIndex: rowIndex, endRowIndex: rowIndex + 1, startColumnIndex: colIndex, endColumnIndex: colIndex + 1 },
+              description: LOCK_DESCRIPTION,
+              warningOnly: false,
+              editors: { users: [getServiceAccount().client_email] },
+            }
+          }
+        }]
+      }
+    })
+  } catch (e) {
+    console.error('予約セルの保護に失敗しました', e)
+  }
+}
+
+async function unlockCell(spreadsheetId: string, sheetId: number, rowIndex: number, colIndex: number): Promise<void> {
+  try {
+    const sheets = await getSheetsClient()
+    const res = await sheets.spreadsheets.get({
+      spreadsheetId,
+      fields: 'sheets(properties.sheetId,protectedRanges(protectedRangeId,range,description))',
+    })
+    const ranges = res.data.sheets?.find(s => (s.properties?.sheetId ?? 0) === sheetId)?.protectedRanges ?? []
+    const requests = ranges
+      .filter(p => p.description === LOCK_DESCRIPTION
+        && (p.range?.startRowIndex ?? 0) === rowIndex
+        && (p.range?.startColumnIndex ?? 0) === colIndex)
+      .map(p => ({ deleteProtectedRange: { protectedRangeId: p.protectedRangeId } }))
+    if (requests.length === 0) return
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } })
+  } catch (e) {
+    console.error('予約セルの保護解除に失敗しました', e)
+  }
+}
+
 const BOOKED_COLOR: RgbColor = { red: 0.918, green: 0.4, blue: 0.4 }
 
 export async function writeBooking(
@@ -755,7 +806,8 @@ export async function writeBooking(
   studentName: string,
   meetingType: string,
   schoolId?: string,
-  note?: string
+  note?: string,
+  email?: string
 ): Promise<void> {
   const sheets = await getSheetsClient()
   const [colMap, rowIndex] = await Promise.all([
@@ -789,15 +841,18 @@ export async function writeBooking(
     requestBody: { values: [[cellValue]] },
   })
 
-  // 元の背景色と校舎IDをメモに保存し、赤背景を設定
-  const noteContent = schoolId
-    ? JSON.stringify({ bg: originalBg, school: schoolId })
+  // 元の背景色・校舎ID・メールアドレスをメモに保存し、赤背景を設定
+  // （セルの値は予約画面に返るため、メールアドレスは必ずメモ側に置く）
+  const noteContent = schoolId || email
+    ? JSON.stringify({ bg: originalBg, school: schoolId, email: email || undefined })
     : JSON.stringify(originalBg)
   await updateCellColorAndNote(spreadsheetId, sheetId, rowIndex, colIndex, BOOKED_COLOR, noteContent)
+  await lockCell(spreadsheetId, sheetId, rowIndex, colIndex)
 }
 
 
-export async function cancelBooking(spreadsheetId: string, dateStr: string, slot: string): Promise<void> {
+// 予約時に登録されたメールアドレスを返す（未登録なら空文字）
+export async function cancelBooking(spreadsheetId: string, dateStr: string, slot: string): Promise<string> {
   const sheets = await getSheetsClient()
   const [colMap, rowIndex] = await Promise.all([
     getColumnMap(spreadsheetId),
@@ -816,11 +871,14 @@ export async function cancelBooking(spreadsheetId: string, dateStr: string, slot
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cellNote: string = (cellRes.data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0] as any)?.note ?? ''
   let restoreBg: RgbColor | null = null
+  let email = ''
   try {
     if (cellNote) {
       const parsed = JSON.parse(cellNote)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      restoreBg = (parsed as any).bg ?? parsed  // 新形式: {bg, school} / 旧形式: RgbColor直接
+      restoreBg = (parsed as any).bg ?? parsed  // 新形式: {bg, school, email} / 旧形式: RgbColor直接
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      email = (parsed as any).email ?? ''
     }
   } catch { /* ignore */ }
 
@@ -833,6 +891,8 @@ export async function cancelBooking(spreadsheetId: string, dateStr: string, slot
 
   // 元の背景色に戻し、メモを削除（元色がない場合は背景は変更しない）
   await updateCellColorAndNote(spreadsheetId, sheetId, rowIndex, colIndex, restoreBg, '')
+  await unlockCell(spreadsheetId, sheetId, rowIndex, colIndex)
+  return email
 }
 
 export async function isSlotBooked(spreadsheetId: string, dateStr: string, slot: string): Promise<string | null> {
