@@ -9,7 +9,6 @@ type BookingMail = {
   date: string
   slot: string
   oldSlot?: string
-  type?: string
 }
 
 // 宛先は1件だけ（カンマ区切りなどで複数に送れないようにする）
@@ -21,9 +20,9 @@ export function isValidEmail(value: unknown): value is string {
 const oneLine = (value: string) => String(value).replace(/\s+/g, ' ').trim().slice(0, 40)
 
 const CONTENT = {
-  booked: { subject: '【EIMEI予備校】面談のご予約が完了しました', lead: '面談のご予約を承りました。' },
-  changed: { subject: '【EIMEI予備校】面談のご予約を変更しました', lead: '面談のご予約の変更を承りました。' },
-  cancelled: { subject: '【EIMEI予備校】面談のご予約をキャンセルしました', lead: '面談のご予約のキャンセルを承りました。' },
+  booked: { subject: '【EIMEI予備校】面談のご予約が完了しました', lead: '面談のご予約が完了しました。' },
+  changed: { subject: '【EIMEI予備校】面談のご予約を変更しました', lead: '面談のご予約を変更しました。' },
+  cancelled: { subject: '【EIMEI予備校】面談のご予約をキャンセルしました', lead: '面談のご予約をキャンセルしました。' },
 }
 
 // メールの失敗で予約処理そのものを失敗させない
@@ -41,9 +40,10 @@ export async function sendBookingMail(mail: BookingMail): Promise<void> {
     ...(mail.oldSlot ? [`変更前: ${mail.date} ${mail.oldSlot}`, `変更後: ${mail.date} ${mail.slot}`] : [`日時: ${mail.date} ${mail.slot}`]),
     `先生: ${mail.teacher}`,
     ...(mail.school ? [`校舎: ${mail.school}`] : []),
-    ...(mail.type ? [`種別: ${oneLine(mail.type)}`] : []),
     '',
-    'このメールは自動送信です。お心当たりのない場合は破棄してください。',
+    '※このメールは送信専用のため、ご返信いただけません。',
+    '何かございましたら、公式LINEからご連絡ください。',
+    '',
     'EIMEI予備校',
   ].join('\n')
 

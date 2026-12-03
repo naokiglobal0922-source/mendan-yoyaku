@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     const msg = `【面談予約】\n区分: ${audienceLabel(audience)}\n先生: ${teacherName(teacherId)}\n校舎: ${schoolLabel(schoolId)}\n生徒名: ${studentName}\n日時: ${date} ${slot}\n種別: ${type}${note ? `\n${note}` : ''}`
     await sendLineNotification(msg)
-    if (email) await sendBookingMail({ kind: 'booked', to: email, studentName, teacher: teacherName(teacherId), school: schoolLabel(schoolId), date, slot, type })
+    if (email) await sendBookingMail({ kind: 'booked', to: email, studentName, teacher: teacherName(teacherId), school: schoolLabel(schoolId), date, slot })
 
     return NextResponse.json({ success: true })
   } catch (e) {
@@ -98,7 +98,7 @@ export async function PUT(request: NextRequest) {
 
     const msg = `【面談予約変更】\n区分: ${audienceLabel(audience)}\n先生: ${teacherName(teacherId)}\n校舎: ${schoolLabel(schoolId)}\n生徒名: ${studentName}\n変更前: ${date} ${oldSlot}\n変更後: ${date} ${newSlot}\n種別: ${type}${note ? `\n${note}` : ''}`
     await sendLineNotification(msg)
-    if (mailTo) await sendBookingMail({ kind: 'changed', to: mailTo, studentName, teacher: teacherName(teacherId), school: schoolLabel(schoolId), date, slot: newSlot, oldSlot, type })
+    if (mailTo) await sendBookingMail({ kind: 'changed', to: mailTo, studentName, teacher: teacherName(teacherId), school: schoolLabel(schoolId), date, slot: newSlot, oldSlot })
 
     return NextResponse.json({ success: true })
   } catch (e) {
