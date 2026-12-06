@@ -70,6 +70,16 @@ export const KOUTOUBU_GRADES = ['高校1年生', '高校2年生', '高校3年生
 
 export const KOUTOUBU_EXAM_TYPES = ['一般', '指定校', '総合型・公募推薦', '未定'] as const
 
+// 新規の方の事前アンケート「どのようなことを希望するか」の選択肢
+export const SHINKI_WISHES = [
+  '塾の説明（コース・料金など）を聞きたい',
+  '体験授業を受けたい',
+  '今の成績・学習状況を相談したい',
+  '志望校・受験方式を相談したい',
+  '勉強の進め方を相談したい',
+  'その他',
+] as const
+
 // 「話したいこと」「相談したいこと」の選択肢
 export const TOPICS = [
   '成績・学力のこと',

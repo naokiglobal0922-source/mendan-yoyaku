@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   SCHOOLS, TEACHERS, getTeachersBySchool, type SchoolId,
-  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, KOUTOUBU_EXAM_TYPES, TOPICS,
+  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, KOUTOUBU_EXAM_TYPES, TOPICS, SHINKI_WISHES,
 } from '@/lib/teachers'
 
 type Audience = 'eimei' | 'koutoubu' | 'shinki'
@@ -254,6 +254,8 @@ function BookingPage({
   const [consultDetail, setConsultDetail] = useState('')
   // 新規説明希望 専用フィールド
   const [contact, setContact] = useState('')
+  const [faculty, setFaculty] = useState('')
+  const [wishes, setWishes] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
 
@@ -366,6 +368,8 @@ function BookingPage({
     setDesiredSchool('')
     setConsultDetail('')
     setContact('')
+    setFaculty('')
+    setWishes([])
     setResult(null)
     if (!skipReload && wasEditing && selectedDate) loadSlots(selectedDate)
   }
@@ -378,6 +382,8 @@ function BookingPage({
 
   const toggleTopic = (t: string) =>
     setSelectedTopics(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t])
+  const toggleWish = (t: string) =>
+    setWishes(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t])
 
   const buildNoteText = () => {
     if (audience === 'koutoubu') {
@@ -395,6 +401,10 @@ function BookingPage({
       return [
         contact ? `【連絡先】${contact}` : '',
         meetingType === '電話面談' && phoneNumber ? `【電話番号】${phoneNumber}` : '',
+        desiredSchool ? `【志望校】${desiredSchool}` : '',
+        faculty ? `【学部】${faculty}` : '',
+        examType ? `【試験方式】${examType}` : '',
+        wishes.length ? `【希望すること】${wishes.join('、')}` : '',
         note ? `【備考】${note}` : '',
       ].filter(Boolean).join('\n')
     }
@@ -432,6 +442,10 @@ function BookingPage({
       setConsultDetail(extractNoteFromCell(found.booked!, '相談内容'))
     } else if (audience === 'shinki') {
       setContact(extractNoteFromCell(found.booked!, '連絡先'))
+      setDesiredSchool(extractNoteFromCell(found.booked!, '志望校'))
+      setFaculty(extractNoteFromCell(found.booked!, '学部'))
+      setExamType(extractNoteFromCell(found.booked!, '試験方式'))
+      setWishes(extractNoteFromCell(found.booked!, '希望すること').split('、').filter(w => (SHINKI_WISHES as readonly string[]).includes(w)))
       setNote(extractNoteFromCell(found.booked!, '備考'))
     } else {
       setRelation(extractRelationFromCell(found.booked!))
@@ -607,6 +621,8 @@ function BookingPage({
     setDesiredSchool('')
     setConsultDetail('')
     setContact('')
+    setFaculty('')
+    setWishes([])
     setFormMode('edit')
     setCheckResult(null)
     setCheckActionResult(null)
@@ -1042,6 +1058,58 @@ function BookingPage({
                   <textarea value={consultDetail} onChange={e => setConsultDetail(e.target.value)} rows={3}
                     placeholder="具体的な状況や詳細があればご記入ください"
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 resize-none" />
+                </div>
+              )}
+
+              {audience === 'shinki' && (
+                <div className="border border-blue-100 bg-blue-50/40 rounded-2xl p-4 space-y-4">
+                  <div>
+                    <p className="text-sm font-bold text-gray-700">事前アンケート <span className="font-normal text-xs text-gray-400">（任意）</span></p>
+                    <p className="text-xs text-gray-500 mt-0.5">ご回答いただくと、当日のご説明がスムーズになります。</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">志望校 <span className="font-normal text-gray-400">（未定も可）</span></label>
+                    <input type="text" value={desiredSchool} onChange={e => setDesiredSchool(e.target.value)}
+                      placeholder="例：〇〇大学、未定"
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">学部 <span className="font-normal text-gray-400">（未定も可）</span></label>
+                    <input type="text" value={faculty} onChange={e => setFaculty(e.target.value)}
+                      placeholder="例：経済学部、未定"
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">試験方式</label>
+                    <select value={examType} onChange={e => setExamType(e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
+                      <option value="">選択してください</option>
+                      {KOUTOUBU_EXAM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-2">どのようなことを希望されますか <span className="font-normal text-gray-400">（複数選択可）</span></label>
+                    <div className="space-y-1">
+                      {SHINKI_WISHES.map(w => {
+                        const checked = wishes.includes(w)
+                        return (
+                          <button key={w} type="button" onClick={() => toggleWish(w)}
+                            className="flex items-center gap-3 w-full text-left py-1.5 active:opacity-60">
+                            <span className={`w-5 h-5 flex-shrink-0 rounded border-2 flex items-center justify-center transition-colors ${
+                            checked ? 'bg-blue-600 border-blue-600' : 'border-gray-300 bg-white'
+                          }`}>
+                            {checked && (
+                              <svg width="10" height="8" viewBox="0 0 10 8" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M1 4L3.5 7L9 1" />
+                              </svg>
+                            )}
+                          </span>
+                            <span className="text-sm text-gray-700">{w}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
 
