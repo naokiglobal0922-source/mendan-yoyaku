@@ -418,6 +418,21 @@ export async function getWeekAvailability(
   return result
 }
 
+// セルのメモ（予約時に保存した JSON）を読む。
+// 新形式: {bg, school, email, reminded} / 旧形式: 背景色 {red, green, blue} だけ
+type CellNote = { bg: RgbColor | null; email: string; reminded: boolean }
+function parseCellNote(noteStr: string): CellNote | null {
+  if (!noteStr) return { bg: null, email: '', reminded: false }
+  try {
+    const parsed = JSON.parse(noteStr)
+    if (!parsed || typeof parsed !== 'object') return null
+    const isNew = ['bg', 'school', 'email', 'reminded'].some(k => k in parsed)
+    return isNew
+      ? { bg: parsed.bg ?? null, email: parsed.email ?? '', reminded: parsed.reminded === true }
+      : { bg: parsed, email: '', reminded: false }
+  } catch { return null }
+}
+
 function computeDaySlots(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   cells: any[],
@@ -442,10 +457,7 @@ function computeDaySlots(
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const noteStr: string = (cells[colIdx] as any)?.note ?? ''
-      if (!noteStr) return null
-      const parsed = JSON.parse(noteStr)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (parsed as any).bg ?? parsed
+      return parseCellNote(noteStr)?.bg ?? null
     } catch { return null }
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -869,15 +881,11 @@ export async function cancelBooking(spreadsheetId: string, dateStr: string, slot
   const type = APP_BOOKING_RE.exec(cellRes.data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0]?.formattedValue ?? '')?.[1] ?? ''
   let restoreBg: RgbColor | null = null
   let email = ''
-  try {
-    if (cellNote) {
-      const parsed = JSON.parse(cellNote)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      restoreBg = (parsed as any).bg ?? parsed  // 新形式: {bg, school, email} / 旧形式: RgbColor直接
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      email = (parsed as any).email ?? ''
-    }
-  } catch { /* ignore */ }
+  const parsedNote = parseCellNote(cellNote)
+  if (parsedNote) {
+    restoreBg = parsedNote.bg
+    email = parsedNote.email
+  }
 
   await sheets.spreadsheets.values.update({
     spreadsheetId,
@@ -906,4 +914,73 @@ export async function isSlotBooked(spreadsheetId: string, dateStr: string, slot:
     range: `2026!${colIndexToLetter(colIndex)}${rowIndex + 1}`,
   })
   return ((res.data.values || [[]])[0] || [])[0] || null
+}
+
+// ── 面談前のリマインド ──────────────────────────────────────
+export type DueBooking = { slot: string; studentName: string; type: string; school: string; minutesLeft: number }
+
+// 指定日のアプリ予約のうち、開始まで withinMinutes 分以内でまだ通知していないものを返し、
+// メモに reminded: true を付けて二重に通知しないようにする（通知を送る前に印を付ける）
+export async function takeDueReminders(
+  spreadsheetId: string,
+  dateStr: string,
+  nowMinutes: number,
+  withinMinutes: number
+): Promise<DueBooking[]> {
+  const sheets = await getSheetsClient()
+  const [sheetInfo, rowIndex] = await Promise.all([
+    getSheetInfo(spreadsheetId),
+    findDateRow(spreadsheetId, dateStr),
+  ])
+  if (rowIndex < 0) return []
+  const { colMap } = sheetInfo
+  const lastCol = colIndexToLetter(Object.keys(colMap).length + 2)
+  const [res, sheetId] = await Promise.all([
+    sheets.spreadsheets.get({
+      spreadsheetId,
+      ranges: [`2026!A${rowIndex + 1}:${lastCol}${rowIndex + 1}`],
+      includeGridData: true,
+      fields: 'sheets.data.rowData.values(formattedValue,note)',
+    }),
+    getSheet2026Id(spreadsheetId),
+  ])
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cells: any[] = res.data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values || []
+
+  const due: DueBooking[] = []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const requests: any[] = []
+  for (const [slot, colIdx] of Object.entries(colMap)) {
+    if (!/^\d{1,2}:\d{2}$/.test(slot)) continue
+    const value: string = cells[colIdx]?.formattedValue ?? ''
+    const typeMatch = APP_BOOKING_RE.exec(value)
+    if (!typeMatch) continue
+    const minutesLeft = timeToMinutes(slot) - nowMinutes
+    if (minutesLeft <= 0 || minutesLeft > withinMinutes) continue
+    const noteStr: string = cells[colIdx]?.note ?? ''
+    const parsed = parseCellNote(noteStr)
+    // 手書きのメモが付いたセルは書き換えない（印を付けられないので通知もしない）
+    if (!parsed || parsed.reminded) continue
+
+    const base = noteStr ? JSON.parse(noteStr) : {}
+    const isNew = noteStr && ['bg', 'school', 'email', 'reminded'].some(k => k in base)
+    const newNote = JSON.stringify(isNew ? { ...base, reminded: true } : { bg: noteStr ? base : null, reminded: true })
+    requests.push({
+      updateCells: {
+        range: { sheetId, startRowIndex: rowIndex, endRowIndex: rowIndex + 1, startColumnIndex: colIdx, endColumnIndex: colIdx + 1 },
+        rows: [{ values: [{ note: newNote }] }],
+        fields: 'note',
+      },
+    })
+    const firstLine = value.split('\n')[0]
+    due.push({
+      slot,
+      studentName: (firstLine.match(/^(.+?)[（(]/)?.[1] ?? firstLine).trim(),
+      type: typeMatch[1],
+      school: extractSchoolFromCellValue(firstLine) ?? '',
+      minutesLeft,
+    })
+  }
+  if (requests.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } })
+  return due.sort((a, b) => a.minutesLeft - b.minutesLeft)
 }
