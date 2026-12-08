@@ -499,7 +499,7 @@ function computeDaySlots(
   const OTHER_SCHOOL_BUFFER = 105
 
   // 予約済み一覧（バッファ計算用）
-  const occupied: { mins: number; buffer: number }[] = []
+  const occupied: { mins: number; buffer: number; isApp?: boolean }[] = []
   allSlots.forEach(header => {
     if (header === excludeSlot) return
     const idx = colMap[header]
@@ -543,7 +543,7 @@ function computeDaySlots(
 
     // futagami/okamiya 以外、または手動入力
     if (isOtherSchoolCell(idx) && isAppBooking) return  // 他校アプリ予約は除外
-    occupied.push({ mins: timeToMinutes(header), buffer: SAME_SCHOOL_BUFFER })
+    occupied.push({ mins: timeToMinutes(header), buffer: SAME_SCHOOL_BUFFER, isApp: isAppBooking })
   })
 
   return allSlots.map(slot => {
@@ -599,11 +599,15 @@ function computeDaySlots(
 
     const slotMins = timeToMinutes(slot)
 
+    // 原口: 水色・青に塗った枠は先生が空けた枠なので、手入力の予定とのバッファは見ない。
+    // アプリの予約どうしは重ならないよう、アプリ予約のバッファだけ残す。
+    const relevant = teacherId === 'haraguchi' ? occupied.filter(o => o.isApp) : occupied
+
     // 直後に別の予定が入っている場合、その予定のバッファ分だけ前までしか予約できない
-    const conflictsAhead = occupied.some(({ mins: t, buffer }) => slotMins < t && t < slotMins + buffer)
+    const conflictsAhead = relevant.some(({ mins: t, buffer }) => slotMins < t && t < slotMins + buffer)
     if (conflictsAhead) return { slot, booked: '__blocked__', _debug: debugInfo }
 
-    const isBlocked = occupied.some(({ mins: t, buffer }) => t <= slotMins && slotMins < t + buffer)
+    const isBlocked = relevant.some(({ mins: t, buffer }) => t <= slotMins && slotMins < t + buffer)
     if (isBlocked) return { slot, booked: '__blocked__', _debug: debugInfo }
 
     return { slot, booked: null, _debug: debugInfo }
