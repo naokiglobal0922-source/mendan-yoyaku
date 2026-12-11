@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   SCHOOLS, TEACHERS, getTeachersBySchool, type SchoolId,
-  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, KOUTOUBU_EXAM_TYPES, TOPICS, SHINKI_WISHES,
+  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, ALL_GRADES, KOUTOUBU_EXAM_TYPES, TOPICS, SHINKI_WISHES,
 } from '@/lib/teachers'
 
 type Audience = 'eimei' | 'koutoubu' | 'shinki'
@@ -248,6 +248,7 @@ function BookingPage({
   const [chatNote, setChatNote] = useState('')
   // 高等部（エイメイ/明成個別）専用フィールド
   const [grade, setGrade] = useState('')
+  const [highSchool, setHighSchool] = useState('')
   const [attendingSchool, setAttendingSchool] = useState('')
   const [examType, setExamType] = useState('')
   const [desiredSchool, setDesiredSchool] = useState('')
@@ -363,6 +364,7 @@ function BookingPage({
     setNote('')
     setChatNote('')
     setGrade('')
+    setHighSchool('')
     setAttendingSchool('')
     setExamType('')
     setDesiredSchool('')
@@ -389,6 +391,7 @@ function BookingPage({
     if (audience === 'koutoubu') {
       return [
         grade ? `【学年】${grade}` : '',
+        highSchool ? `【通っている高校】${highSchool}` : '',
         attendingSchool ? `【通っている校舎】${attendingSchool}` : '',
         examType ? `【試験方式】${examType}` : '',
         desiredSchool ? `【志望校】${desiredSchool}` : '',
@@ -399,6 +402,8 @@ function BookingPage({
     }
     if (audience === 'shinki') {
       return [
+        grade ? `【学年】${grade}` : '',
+        highSchool ? `【通っている高校】${highSchool}` : '',
         contact ? `【連絡先】${contact}` : '',
         meetingType === '電話面談' && phoneNumber ? `【電話番号】${phoneNumber}` : '',
         desiredSchool ? `【志望校】${desiredSchool}` : '',
@@ -409,6 +414,7 @@ function BookingPage({
       ].filter(Boolean).join('\n')
     }
     return [
+      grade ? `【学年】${grade}` : '',
       relation ? `【本人との関係】${relation}` : '',
       meetingType === '電話面談' && phoneNumber ? `【電話番号】${phoneNumber}` : '',
       selectedTopics.length ? `【話したいこと】${selectedTopics.join('、')}` : '',
@@ -433,8 +439,9 @@ function BookingPage({
     setStudentName(extractName(found.booked!))
     setMeetingType(extractType(found.booked!))
     setPhoneNumber(extractNoteFromCell(found.booked!, '電話番号'))
+    setGrade(extractNoteFromCell(found.booked!, '学年'))
+    setHighSchool(extractNoteFromCell(found.booked!, '通っている高校'))
     if (audience === 'koutoubu') {
-      setGrade(extractNoteFromCell(found.booked!, '学年'))
       setAttendingSchool(extractNoteFromCell(found.booked!, '通っている校舎'))
       setExamType(extractNoteFromCell(found.booked!, '試験方式'))
       setDesiredSchool(extractNoteFromCell(found.booked!, '志望校'))
@@ -616,6 +623,7 @@ function BookingPage({
     setChatNote('')
     setRelation('')
     setGrade('')
+    setHighSchool('')
     setAttendingSchool('')
     setExamType('')
     setDesiredSchool('')
@@ -633,7 +641,8 @@ function BookingPage({
   const missingFields = [
     !studentName ? '生徒名（フルネーム）' : '',
     meetingType === '電話面談' && !phoneNumber ? '電話番号' : '',
-    audience === 'koutoubu' && !grade ? '学年' : '',
+    !grade ? '学年' : '',
+    audience !== 'eimei' && !highSchool.trim() ? '通っている高校' : '',
     audience === 'koutoubu' && !attendingSchool ? '通っている校舎' : '',
     audience === 'koutoubu' && !examType ? '試験方式' : '',
     audience === 'shinki' && !contact ? '連絡先' : '',
@@ -944,6 +953,24 @@ function BookingPage({
                 {isEmailInvalid && <p className="text-red-500 text-xs mt-1.5">メールアドレスの形式が正しくありません</p>}
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1.5">学年 *</label>
+                <select value={grade} onChange={e => setGrade(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
+                  <option value="">選択してください</option>
+                  {(audience === 'koutoubu' ? KOUTOUBU_GRADES : ALL_GRADES).map(g => <option key={g} value={g}>{g}</option>)}
+                </select>
+              </div>
+
+              {audience !== 'eimei' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">通っている高校 * <span className="font-normal text-gray-400">（中学生は中学校名、既卒の方は出身高校）</span></label>
+                  <input type="text" value={highSchool} onChange={e => setHighSchool(e.target.value)}
+                    placeholder="例：〇〇高校"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" />
+                </div>
+              )}
+
               {audience === 'eimei' && (
                 <div>
                   <label className="block text-xs font-semibold text-gray-500 mb-1.5">生徒本人との関係</label>
@@ -955,15 +982,6 @@ function BookingPage({
 
               {audience === 'koutoubu' && (
                 <>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">学年 *</label>
-                    <select value={grade} onChange={e => setGrade(e.target.value)}
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
-                      <option value="">選択してください</option>
-                      {KOUTOUBU_GRADES.map(g => <option key={g} value={g}>{g}</option>)}
-                    </select>
-                  </div>
-
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">通っている校舎 *</label>
                     <select value={attendingSchool} onChange={e => setAttendingSchool(e.target.value)}

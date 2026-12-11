@@ -68,6 +68,9 @@ export const KOUTOUBU_SCHOOLS = [
 
 export const KOUTOUBU_GRADES = ['高校1年生', '高校2年生', '高校3年生', '既卒'] as const
 
+// EIMEI予備校生・新規の方の学年（中学生からの相談もあり得るため中学生を含む）
+export const ALL_GRADES = ['中学生', '高校1年生', '高校2年生', '高校3年生', '既卒'] as const
+
 export const KOUTOUBU_EXAM_TYPES = ['一般', '指定校', '総合型・公募推薦', '未定'] as const
 
 // 新規の方の事前アンケート「どのようなことを希望するか」の選択肢
