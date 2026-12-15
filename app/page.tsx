@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   SCHOOLS, TEACHERS, getTeachersBySchool, type SchoolId,
-  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, ALL_GRADES, KOUTOUBU_EXAM_TYPES, TOPICS, SHINKI_WISHES,
+  KOUTOUBU_TEACHER_IDS, KOUTOUBU_SCHOOLS, KOUTOUBU_GRADES, ALL_GRADES, THREE_PARTY_TYPE, isThreePartyOnly, KOUTOUBU_EXAM_TYPES, TOPICS, SHINKI_WISHES,
 } from '@/lib/teachers'
 
 type Audience = 'eimei' | 'koutoubu' | 'shinki'
@@ -239,7 +239,8 @@ function BookingPage({
   const [verifyError, setVerifyError] = useState('')
   const [studentName, setStudentName] = useState('')
   const [relation, setRelation] = useState('')
-  const meetingTypes = MEETING_TYPES[teacherId] ?? MEETING_TYPES.default
+  const threePartyOnly = isThreePartyOnly(audience, schoolId)
+  const meetingTypes = threePartyOnly ? [THREE_PARTY_TYPE] : (MEETING_TYPES[teacherId] ?? MEETING_TYPES.default)
   const [meetingType, setMeetingType] = useState(meetingTypes[0])
   const [phoneNumber, setPhoneNumber] = useState('')
   const [email, setEmail] = useState('')
@@ -437,7 +438,7 @@ function BookingPage({
     setEditingOldSlot(oldSlot)
     setSelectedSlot(oldSlot)
     setStudentName(extractName(found.booked!))
-    setMeetingType(extractType(found.booked!))
+    setMeetingType(threePartyOnly ? THREE_PARTY_TYPE : extractType(found.booked!))
     setPhoneNumber(extractNoteFromCell(found.booked!, '電話番号'))
     setGrade(extractNoteFromCell(found.booked!, '学年'))
     setHighSchool(extractNoteFromCell(found.booked!, '通っている高校'))
@@ -617,7 +618,7 @@ function BookingPage({
     setEditingOldSlot(booking.slot)
     setSelectedSlot(booking.slot)
     setStudentName(checkName.trim())
-    setMeetingType(booking.type)
+    setMeetingType(threePartyOnly ? THREE_PARTY_TYPE : booking.type)
     setSelectedTopics([])
     setNote('')
     setChatNote('')
@@ -1029,6 +1030,9 @@ function BookingPage({
                     </button>
                   ))}
                 </div>
+                {threePartyOnly && (
+                  <p className="text-xs text-gray-500 mt-2">生徒ご本人と保護者の方を含む、３者以上での面談をお願いしています。</p>
+                )}
               </div>
 
               {meetingType === '電話面談' && (

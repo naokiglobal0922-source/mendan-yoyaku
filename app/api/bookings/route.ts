@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSlotStatusForDate, writeBooking, cancelBooking, getSpreadsheetId } from '@/lib/google'
 import { sendLineNotification } from '@/lib/line'
 import { isValidEmail, sendBookingMail } from '@/lib/mail'
-import { TEACHERS } from '@/lib/teachers'
+import { TEACHERS, THREE_PARTY_TYPE, isThreePartyOnly } from '@/lib/teachers'
 
 const SCHOOL_SHORT: Record<string, string> = {
   tsuruse: '鶴瀬',
@@ -49,6 +49,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'メールアドレスの形式が正しくありません' }, { status: 400 })
     }
 
+    if (isThreePartyOnly(audience, schoolId) && type !== THREE_PARTY_TYPE) {
+      return NextResponse.json({ error: 'こちらの校舎では３者以上での面談をお願いしています。ページを開き直してご予約ください' }, { status: 400 })
+    }
+
     const spreadsheetId = getSpreadsheetId(teacherId)
     const slots = await getSlotStatusForDate(spreadsheetId, date, undefined, schoolId, teacherId)
     const target = slots.find(s => s.slot === slot)
@@ -79,6 +83,10 @@ export async function PUT(request: NextRequest) {
 
     if (email && !isValidEmail(email)) {
       return NextResponse.json({ error: 'メールアドレスの形式が正しくありません' }, { status: 400 })
+    }
+
+    if (isThreePartyOnly(audience, schoolId) && type !== THREE_PARTY_TYPE) {
+      return NextResponse.json({ error: 'こちらの校舎では３者以上での面談をお願いしています。ページを開き直してご予約ください' }, { status: 400 })
     }
 
     const spreadsheetId = getSpreadsheetId(teacherId)

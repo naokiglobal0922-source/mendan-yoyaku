@@ -96,3 +96,10 @@ export const TOPICS = [
   '塾の授業・カリキュラムについて',
   '各講習について',
 ]
+
+// 高等部生・新規の方は、ふじみ野校舎と川越校舎では３者面談のみ受け付ける
+export const THREE_PARTY_TYPE = '３者面談（生徒本人も参加）'
+
+export function isThreePartyOnly(audience: string | null | undefined, schoolId: string | null | undefined): boolean {
+  return (audience === 'koutoubu' || audience === 'shinki') && (schoolId === 'fujimino' || schoolId === 'kawagoe')
+}
